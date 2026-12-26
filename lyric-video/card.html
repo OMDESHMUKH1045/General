@@ -16,10 +16,16 @@ body{background:radial-gradient(120% 110% at 50% 25%,var(--back1),var(--back2));
 .w i{position:absolute;left:0;top:0;font-style:normal;color:#fff}
 #fx{position:absolute;inset:0;pointer-events:none}
 #shade{position:absolute;inset:0;background:linear-gradient(transparent 62%,var(--back2))}
+/* 9:16: text sits in the middle, clear of the Reels header, caption and buttons */
+.v,.v body{width:1080px;height:1920px}
+.v #card{left:100px;top:270px;width:880px;height:1640px}
+.v #head{left:60px;right:60px;top:56px}.v #lines{left:60px;right:50px}
+.v #view{top:215px}.v .line{text-wrap:balance;font-size:92px;margin-bottom:50px}
+.v #title{font-size:44px}.v #artist{font-size:29px}
 </style>
 <div id="card"><div id="head"><div id="cover"></div><div><div id="title"></div><div id="artist"></div></div>
 <svg id="logo" viewBox="0 0 100 100"><circle cx="50" cy="50" r="50" fill="#1ed760"/><g fill="none" stroke="#fff" stroke-linecap="round"><path d="M22 35q30-9 58 6" stroke-width="9"/><path d="M25 52q26-7 49 6" stroke-width="7.5"/><path d="M28 68q22-5 41 5" stroke-width="6"/></g></svg></div>
-<div id="view"><div id="lines"></div></div><canvas id="fx" width="1500" height="1120"></canvas></div><div id="shade"></div>
+<div id="view"><div id="lines"></div></div><canvas id="fx"></canvas></div><div id="shade"></div>
 <script>
 // Every frame is a pure function of time, so frames can be rendered in any order.
 const THEMES={ // back1, back2, card1, card2, card3, dim
@@ -30,8 +36,10 @@ const THEMES={ // back1, back2, card1, card2, card3, dim
  green:['#1c5440','#081f17','#68cba0','#2f9a6e','#125640','#15674a']};
 const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x)),ease=x=>x<.5?4*x**3:1-(-2*x+2)**3/2;
 const rnd=n=>{const s=Math.sin(n*127.1+311.7)*43758.5453;return s-Math.floor(s)};
-let L=[],W=[],seekTo=[];const $=s=>document.querySelector(s);
+let L=[],W=[],V,CW,CH;const $=s=>document.querySelector(s);
 async function init(d){
+ V=!!d.vertical;document.documentElement.classList.toggle('v',V);
+ CW=$('#fx').width=$('#card').offsetWidth;CH=$('#fx').height=$('#card').offsetHeight;
  const t=THEMES[d.theme];['back1','back2','card1','card2','card3','dim'].forEach((k,i)=>document.documentElement.style.setProperty('--'+k,t[i]));
  $('#title').textContent=d.title;$('#artist').textContent=d.artist;
  if(d.cover)$('#cover').style.backgroundImage=`url(${d.cover})`;
@@ -42,15 +50,15 @@ async function init(d){
  await document.fonts.ready;
  // Offsets are read before the 3D transform matters: offsetTop ignores transforms.
  L.forEach(l=>l.y=l.el.offsetTop);
- W.forEach(w=>{w.x=90+w.el.offsetLeft;w.y=205+w.el.offsetTop;w.w=w.el.offsetWidth;w.h=w.el.offsetHeight});
+ W.forEach(w=>{w.x=$('#lines').offsetLeft+w.el.offsetLeft;w.y=$('#view').offsetTop+w.el.offsetTop;w.w=w.el.offsetWidth;w.h=w.el.offsetHeight});
 }
 function seek(t){
  let y=0;for(let i=1;i<L.length;i++){ // glide before the next line, but never while this one is being sung
   const from=Math.max(L[i-1].end-.05,L[i].start-.6);y+=(L[i].y-L[i-1].y)*ease(clamp((t-from)/.55))}
  y-=70;$('#lines').style.transform=`translateY(${-y}px)`;
  L.forEach((l,i)=>{const next=L[i+1];const past=next?clamp((t-next.start)/.5):0;
-  const ahead=clamp((l.y-y-330)/420);l.el.style.opacity=1-.45*past;l.el.style.filter=ahead>0?`blur(${ahead*5}px)`:''});
- const c=$('#fx').getContext('2d');c.clearRect(0,0,1500,1120);c.globalCompositeOperation='lighter';
+  const ahead=clamp((l.y-y-(V?620:330))/420);l.el.style.opacity=1-past;l.el.style.filter=ahead>0?`blur(${ahead*5}px)`:''});
+ const c=$('#fx').getContext('2d');c.clearRect(0,0,CW,CH);c.globalCompositeOperation='lighter';
  W.forEach((w,k)=>{
   const p=clamp((t-w.start)/(w.end-w.start)),s=w.lit.style;
   if(t<w.start){s.visibility='hidden';return}
@@ -71,6 +79,6 @@ function seek(t){
    c.beginPath();c.arc(x,yy,r,0,7);c.fill();
    if(rnd(q+.4)>.78){c.fillRect(x-r*3.4,yy-.8,r*6.8,1.6);c.fillRect(x-.8,yy-r*3.4,1.6,r*6.8)}}
   c.globalAlpha=1;c.shadowBlur=0});
- const a=t*.32;$('#card').style.transform=`translateY(${8*Math.sin(a*1.3)}px) rotateX(${19+2*Math.sin(a)}deg) rotateY(${-7+4*Math.sin(a*.8)}deg) rotateZ(${-1.6+.7*Math.cos(a)}deg) scale(${1.04+.025*Math.sin(a*.7)})`;
+ const a=t*.32;$('#card').style.transform=`translateY(${8*Math.sin(a*1.3)}px) rotateX(${(V?13:19)+2*Math.sin(a)}deg) rotateY(${-7+4*Math.sin(a*.8)}deg) rotateZ(${-1.6+.7*Math.cos(a)}deg) scale(${(V?1:1.04)+.025*Math.sin(a*.7)})`;
 }
 </script>

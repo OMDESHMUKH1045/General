@@ -1,4 +1,4 @@
-// usage: node render.mjs words.json song out.mp4 '{"title","artist","theme","cover"}' [--stills]
+// usage: node render.mjs words.json song out.mp4 '{"title","artist","theme","cover","vertical"}' [--stills]
 import { createRequire } from 'node:module';
 import { execFileSync, spawn } from 'node:child_process';
 import { once } from 'node:events';
@@ -17,7 +17,7 @@ if (data.cover) {
 }
 const browser = await chromium.launch();
 const open = async () => {
-  const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
+  const page = await browser.newPage({ viewport: data.vertical ? { width: 1080, height: 1920 } : { width: 1920, height: 1080 } });
   await page.goto('file://' + fileURLToPath(new URL('card.html', import.meta.url)));
   await page.evaluate(d => init(d), data);
   return page;
