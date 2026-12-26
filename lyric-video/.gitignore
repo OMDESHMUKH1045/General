@@ -1,0 +1,8 @@
+.venv/
+work/
+out/
+node_modules/
+# never commit songs
+*.mp3
+*.wav
+*.m4a

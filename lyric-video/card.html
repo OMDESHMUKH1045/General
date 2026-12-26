@@ -1,0 +1,76 @@
+<!doctype html><meta charset="utf-8">
+<style>
+*{box-sizing:border-box;margin:0}
+html,body{width:1920px;height:1080px;overflow:hidden}
+body{background:radial-gradient(120% 110% at 50% 25%,var(--back1),var(--back2));font-family:Inter,"Noto Sans","Noto Sans Devanagari","Noto Sans Gurmukhi",sans-serif;perspective:1900px}
+#card{position:absolute;left:210px;top:120px;width:1500px;height:1120px;border-radius:26px;overflow:hidden;transform-origin:50% 45%;
+ background:radial-gradient(110% 90% at 28% 8%,var(--card1),var(--card2) 48%,var(--card3));box-shadow:0 70px 140px #0009}
+#head{position:absolute;z-index:2;left:90px;right:90px;top:58px;display:flex;align-items:center;gap:26px;color:#fff}
+#cover{width:104px;height:104px;border-radius:10px;background:linear-gradient(140deg,var(--card3),var(--dim)) center/cover;box-shadow:0 8px 24px #0005}
+#title{font-size:42px;font-weight:800;letter-spacing:-.02em}#artist{font-size:27px;font-weight:500;opacity:.85;margin-top:5px}
+#logo{margin-left:auto;width:76px}
+#view{position:absolute;inset:205px 0 0;overflow:hidden;-webkit-mask:linear-gradient(transparent,#000 30px,#000 42%,transparent 86%)}
+#lines{position:absolute;left:90px;right:90px;top:0;transform-origin:0 0}
+.line{font-size:88px;line-height:1.17;font-weight:800;letter-spacing:-.035em;margin-bottom:46px;color:var(--dim)}
+.w{position:relative;display:inline-block;white-space:pre}
+.w i{position:absolute;left:0;top:0;font-style:normal;color:#fff}
+#fx{position:absolute;inset:0;pointer-events:none}
+#shade{position:absolute;inset:0;background:linear-gradient(transparent 62%,var(--back2))}
+</style>
+<div id="card"><div id="head"><div id="cover"></div><div><div id="title"></div><div id="artist"></div></div>
+<svg id="logo" viewBox="0 0 100 100"><circle cx="50" cy="50" r="50" fill="#1ed760"/><g fill="none" stroke="#fff" stroke-linecap="round"><path d="M22 35q30-9 58 6" stroke-width="9"/><path d="M25 52q26-7 49 6" stroke-width="7.5"/><path d="M28 68q22-5 41 5" stroke-width="6"/></g></svg></div>
+<div id="view"><div id="lines"></div></div><canvas id="fx" width="1500" height="1120"></canvas></div><div id="shade"></div>
+<script>
+// Every frame is a pure function of time, so frames can be rendered in any order.
+const THEMES={ // back1, back2, card1, card2, card3, dim
+ pink:['#6b2c4b','#2c0f20','#e07ba0','#c9547f','#7c2b50','#8a2f58'],
+ red:['#6a1f22','#260a0c','#ea7168','#c93c3c','#761c26','#861f27'],
+ violet:['#43307a','#170f30','#a48af0','#7a58d0','#3d2785','#4a2f98'],
+ blue:['#1f4270','#091628','#74aef0','#3f7dcb','#1c4380','#205094'],
+ green:['#1c5440','#081f17','#68cba0','#2f9a6e','#125640','#15674a']};
+const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x)),ease=x=>x<.5?4*x**3:1-(-2*x+2)**3/2;
+const rnd=n=>{const s=Math.sin(n*127.1+311.7)*43758.5453;return s-Math.floor(s)};
+let L=[],W=[],seekTo=[];const $=s=>document.querySelector(s);
+async function init(d){
+ const t=THEMES[d.theme];['back1','back2','card1','card2','card3','dim'].forEach((k,i)=>document.documentElement.style.setProperty('--'+k,t[i]));
+ $('#title').textContent=d.title;$('#artist').textContent=d.artist;
+ if(d.cover)$('#cover').style.backgroundImage=`url(${d.cover})`;
+ for(const words of d.lines){const el=document.createElement('div');el.className='line';
+  words.forEach((w,i)=>{const s=document.createElement('span'),lit=document.createElement('i');s.className='w';s.textContent=lit.textContent=w.text;s.append(lit);
+   if(i)el.append(' ');el.append(s);W.push({...w,el:s,lit})});
+  $('#lines').append(el);L.push({el,start:words[0].start,end:words.at(-1).end})}
+ await document.fonts.ready;
+ // Offsets are read before the 3D transform matters: offsetTop ignores transforms.
+ L.forEach(l=>l.y=l.el.offsetTop);
+ W.forEach(w=>{w.x=90+w.el.offsetLeft;w.y=205+w.el.offsetTop;w.w=w.el.offsetWidth;w.h=w.el.offsetHeight});
+}
+function seek(t){
+ let y=0;for(let i=1;i<L.length;i++){ // glide before the next line, but never while this one is being sung
+  const from=Math.max(L[i-1].end-.05,L[i].start-.6);y+=(L[i].y-L[i-1].y)*ease(clamp((t-from)/.55))}
+ y-=70;$('#lines').style.transform=`translateY(${-y}px)`;
+ L.forEach((l,i)=>{const next=L[i+1];const past=next?clamp((t-next.start)/.5):0;
+  const ahead=clamp((l.y-y-330)/420);l.el.style.opacity=1-.45*past;l.el.style.filter=ahead>0?`blur(${ahead*5}px)`:''});
+ const c=$('#fx').getContext('2d');c.clearRect(0,0,1500,1120);c.globalCompositeOperation='lighter';
+ W.forEach((w,k)=>{
+  const p=clamp((t-w.start)/(w.end-w.start)),s=w.lit.style;
+  if(t<w.start){s.visibility='hidden';return}
+  s.visibility='';const edge=p*118-9;
+  s.webkitMaskImage=p<1?`linear-gradient(90deg,#000 ${edge-9}%,transparent ${edge+9}%)`:'';
+  const g=t<w.end?1:Math.exp(-(t-w.end)*1.6);
+  s.textShadow=`0 0 ${10+16*g}px rgba(255,255,255,${.12+.5*g}),0 0 ${50*g}px rgba(255,215,232,${.5*g})`;
+  // mask would clip the glow, so give the lit copy room around the glyphs
+  s.padding='50px';s.margin='-50px';
+  if(t>w.end+1.2)return;
+  const oy=w.y-y;
+  if(p<1){const x=w.x+w.w*p,cy=oy+w.h*.52,r=c.createRadialGradient(x,cy,0,x,cy,85);r.addColorStop(0,'rgba(255,240,248,.5)');r.addColorStop(1,'rgba(255,200,225,0)');c.fillStyle=r;c.fillRect(x-85,cy-85,170,170)}
+  const n=Math.round(clamp(w.w/14,8,28));
+  for(let j=0;j<n;j++){const q=k*97+j,born=w.start+(w.end-w.start)*j/n,age=t-born,life=.5+.65*rnd(q);
+   if(age<0||age>life)continue;const f=age/life,a=rnd(q+.3)*6.283,v=30+75*rnd(q+.6);
+   const x=w.x+w.w*j/n+Math.cos(a)*v*f**.6,yy=oy+w.h*(.2+.6*rnd(q+.8))+Math.sin(a)*v*f**.6-26*f;
+   const r=(1.4+3*rnd(q+.9))*(1-f*.5);c.globalAlpha=(1-f)*(.65+.35*Math.sin(age*30+q));c.fillStyle='#fff';c.shadowColor='#ffd3e6';c.shadowBlur=12;
+   c.beginPath();c.arc(x,yy,r,0,7);c.fill();
+   if(rnd(q+.4)>.78){c.fillRect(x-r*3.4,yy-.8,r*6.8,1.6);c.fillRect(x-.8,yy-r*3.4,1.6,r*6.8)}}
+  c.globalAlpha=1;c.shadowBlur=0});
+ const a=t*.32;$('#card').style.transform=`translateY(${8*Math.sin(a*1.3)}px) rotateX(${19+2*Math.sin(a)}deg) rotateY(${-7+4*Math.sin(a*.8)}deg) rotateZ(${-1.6+.7*Math.cos(a)}deg) scale(${1.04+.025*Math.sin(a*.7)})`;
+}
+</script>
